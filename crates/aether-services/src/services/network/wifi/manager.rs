@@ -53,7 +53,7 @@ impl WifiManager {
         let mut networks: Vec<WifiAccessPoint> = access_points
             .into_iter()
             .map(|access_point| {
-                let is_saved = saved_connections.iter().any(|connection| {
+                let saved_connection = saved_connections.iter().find(|connection| {
                     matches!(
                         &connection.summary,
                         SettingsSummary::Wifi { ssid, .. }
@@ -61,9 +61,16 @@ impl WifiManager {
                     )
                 });
 
+                let uuid = saved_connection.map(|connection| connection.uuid.clone());
+
+                let is_saved = saved_connection.is_some();
+                let requires_password = !access_point.security.is_open();
+
                 WifiAccessPoint {
+                    uuid,
                     access_point,
                     is_saved,
+                    requires_password,
                 }
             })
             .collect();

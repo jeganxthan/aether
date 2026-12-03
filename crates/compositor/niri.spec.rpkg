@@ -169,4 +169,3 @@ install -Dm644 -t %{buildroot}%{zsh_completions_dir} ./_niri
 
 %changelog
 {{{ git_dir_changelog }}}
-

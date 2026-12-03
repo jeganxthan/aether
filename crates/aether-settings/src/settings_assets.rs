@@ -64,6 +64,7 @@ mod tests {
             assets::IconName::Wifi,
             assets::IconName::EthernetPort,
             assets::IconName::Search,
+            assets::IconName::Close,
         ] {
             assert!(
                 assets.load(&icon.path()).unwrap().is_some(),

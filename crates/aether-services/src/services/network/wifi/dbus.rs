@@ -57,7 +57,7 @@ impl WifiService {
             .map_err(|error| zbus::fdo::Error::Failed(error.to_string()))
     }
 
-    async fn list_networks(&self) -> zbus::fdo::Result<Vec<(String, u8, bool)>> {
+    async fn list_networks(&self) -> zbus::fdo::Result<Vec<(String, String, u8, bool, bool,)>> {
         let networks = self
             .manager
             .list_access_points()
@@ -68,9 +68,11 @@ impl WifiService {
             .into_iter()
             .map(|network| {
                 (
+                    network.uuid.unwrap_or_default(),
                     network.access_point.ssid,
                     network.access_point.strength,
                     network.is_saved,
+                    network.requires_password,
                 )
             })
             .collect();
@@ -139,6 +141,14 @@ impl WifiService {
             .await
             .map_err(|error| zbus::fdo::Error::Failed(error.to_string()))?;
 
+        Ok(())
+    }
+
+    async fn forget_wifi(&self, uuid: String) -> zbus::fdo::Result<()> {
+        self.manager
+            .forget_wifi(&uuid)
+            .await
+            .map_err(|error| zbus::fdo::Error::Failed(error.to_string()))?;
         Ok(())
     }
 

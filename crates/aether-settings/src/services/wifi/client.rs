@@ -16,9 +16,11 @@ type ServiceResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 #[derive(Debug, Clone)]
 pub struct WifiNetwork {
+    pub uuid: Option<String>,
     pub ssid: String,
     pub strength: u8,
     pub is_saved: bool,
+    pub requires_password: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -104,8 +106,8 @@ impl WifiClient {
     pub async fn list_networks(&self) -> ServiceResult<Vec<WifiNetwork>> {
         let proxy = self.proxy().await?;
 
-        let networks: Vec<(String, u8, bool)> = with_timeout(REQUEST_TIMEOUT, async {
-            let networks: Vec<(String, u8, bool)> = proxy.call("ListNetworks", &()).await?;
+        let networks: Vec<(String,String, u8, bool, bool)> = with_timeout(REQUEST_TIMEOUT, async {
+            let networks: Vec<(String,String, u8, bool, bool)> = proxy.call("ListNetworks", &()).await?;
 
             Ok(networks)
         })
@@ -113,11 +115,15 @@ impl WifiClient {
 
         Ok(networks
             .into_iter()
-            .map(|(ssid, strength, is_saved)| WifiNetwork {
-                ssid,
-                strength,
-                is_saved,
-            })
+            .map(
+                |(uuid, ssid, strength, is_saved, requires_password)| WifiNetwork {
+                    uuid: if uuid.is_empty() { None } else { Some(uuid) },
+                    ssid,
+                    strength,
+                    is_saved,
+                    requires_password,
+                },
+            )
             .collect())
     }
 
@@ -193,6 +199,17 @@ impl WifiClient {
                     &(ssid, password.unwrap_or(""), interface.unwrap_or("")),
                 )
                 .await?;
+
+            Ok(())
+        })
+        .await
+    }
+
+    pub async fn forget_wifi(&self, uuid: &str) -> ServiceResult<()> {
+        let proxy = self.proxy().await?;
+
+        with_timeout(REQUEST_TIMEOUT, async {
+            let _: () = proxy.call("ForgetWifi", &(uuid,)).await?;
 
             Ok(())
         })

@@ -106,5 +106,11 @@ elif hash dinitctl >/dev/null 2>&1; then
     # Unset environment that we've set.
     dinitctl --quiet --user unsetenv WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NIRI_SOCKET 2>/dev/null
 else
-    echo "No systemd or dinit detected, please use aether --session instead."
+    log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/aether"
+    if mkdir -p "$log_dir"; then
+        exec aether --session >"$log_dir/session.log" 2>&1
+    fi
+
+    echo "Could not create Aether session log directory: $log_dir" >&2
+    exec aether --session
 fi

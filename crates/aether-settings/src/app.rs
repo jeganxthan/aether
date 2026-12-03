@@ -10,13 +10,13 @@ use crate::{
 };
 use aether_themes::ThemeService;
 use gpui_kit::assets::IconName as AssetIconName;
+use gpui_kit::base::Disableable;
 use gpui_kit::base::{
     Dialog, DialogBackdrop, DialogClose, DialogDescription, DialogHandle, DialogPopup, DialogTitle,
 };
-use gpui_kit::component::{Icon, Theme, button::Button, input::InputState};
+use gpui_kit::component::{Icon, IconName, Theme, button::Button, input::InputState};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-
 type ServiceResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
 
 const SIDEBAR_BACKGROUND: u32 = 0x14161a;
@@ -69,7 +69,27 @@ pub struct SettingsApp {
     network_dialog: DialogHandle,
     _theme_subscription: Subscription,
 }
+fn wifi_connection_error_message(error: &str) -> String {
+    let message = error.to_lowercase();
 
+    let authentication_failed = [
+        "secrets were required",
+        "no-secrets",
+        "802-11-wireless-security",
+        "supplicant",
+        "authentication",
+        "wrong password",
+        "invalid key",
+    ]
+    .iter()
+    .any(|pattern| message.contains(pattern));
+
+    if authentication_failed {
+        "Incorrect Wi-Fi password. Check the password and try again.".into()
+    } else {
+        format!("Failed to connect: {error}")
+    }
+}
 impl SettingsApp {
     pub fn new(config: SettingsAppConfig, cx: &mut Context<Self>) -> Self {
         set_dark_sidebar_theme(cx, config.niri_blur);
@@ -170,8 +190,21 @@ impl SettingsApp {
         }
     }
 
-    fn connect_to_wifi(&mut self, ssid: String, password: String, cx: &mut Context<Self>) {
+    fn connect_to_wifi(
+        &mut self,
+        ssid: String,
+        password: String,
+        needs_password: bool,
+        cx: &mut Context<Self>,
+    ) {
         if self.wifi.connecting_ssid.is_some() {
+            return;
+        }
+
+        // Do not attempt a secured connection with an empty password.
+        if needs_password && password.trim().is_empty() {
+            self.wifi.connection_error = Some("Password is required.".into());
+            cx.notify();
             return;
         }
 
@@ -194,7 +227,7 @@ impl SettingsApp {
                 Some(
                     async {
                         let networks = client.scan_and_list_networks().await?;
-                        let connected = client.connected_wifi().await?.into_iter().next();
+                        let connected = client.connected_wifi().await?;
 
                         Ok::<_, Box<dyn Error + Send + Sync>>((networks, connected))
                     }
@@ -223,8 +256,10 @@ impl SettingsApp {
                         }
                         None => unreachable!(),
                     },
+
                     Err(error) => {
-                        this.wifi.connection_error = Some(error.to_string());
+                        this.wifi.connection_error =
+                            Some(wifi_connection_error_message(&error.to_string()));
                     }
                 }
 
@@ -279,6 +314,73 @@ impl SettingsApp {
         })
         .detach();
     }
+
+    fn forget_wifi_network(&mut self, uuid: String, cx: &mut Context<Self>) {
+        if self.wifi.connecting_ssid.is_some() || self.wifi.networks_pending {
+            return;
+        }
+
+        let Some(client) = self.wifi.wifi_client.clone() else {
+            self.wifi.connection_error = Some("Wi-Fi service is unavailable".into());
+            cx.notify();
+            return;
+        };
+
+        self.wifi.networks_pending = true;
+        self.wifi.connection_error = None;
+        self.wifi.networks_error = None;
+
+        cx.notify();
+
+        cx.spawn(async move |this, cx| {
+            let forget_result = client.forget_wifi(&uuid).await;
+
+            let refresh_result = if forget_result.is_ok() {
+                Some(
+                    async {
+                        let networks = client.scan_and_list_networks().await?;
+                        let connected = client.connected_wifi().await?.into_iter().next();
+
+                        Ok::<_, Box<dyn Error + Send + Sync>>((networks, connected))
+                    }
+                    .await,
+                )
+            } else {
+                None
+            };
+
+            let _ = this.update(cx, |this, cx| {
+                this.wifi.networks_pending = false;
+
+                match forget_result {
+                    Ok(()) => {
+                        this.wifi.selected_ssid = None;
+                        this.wifi.connection_error = None;
+
+                        if let Some(result) = refresh_result {
+                            match result {
+                                Ok((networks, connected)) => {
+                                    this.wifi.wifi_networks = networks;
+                                    this.wifi.connected_networks = connected;
+                                    this.wifi.networks_error = None;
+                                }
+                                Err(error) => {
+                                    this.wifi.networks_error = Some(error.to_string());
+                                }
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        this.wifi.connection_error =
+                            Some(format!("Failed to forget network: {error}"));
+                    }
+                }
+
+                cx.notify();
+            });
+        })
+        .detach();
+    }
 }
 
 impl Render for SettingsApp {
@@ -299,6 +401,7 @@ impl Render for SettingsApp {
         let connect_app = app.clone();
         let select_network_app = app.clone();
         let cancel_network_app = app.clone();
+        let forget_network_app = app.clone();
 
         let content = match self.current_page {
             SettingsPage::Appearance => {
@@ -520,9 +623,9 @@ impl Render for SettingsApp {
                         cx.notify();
                     });
                 },
-                move |ssid, password, cx| {
+                move |ssid, password, needs_password, cx| {
                     connect_app.update(cx, |this, cx| {
-                        this.connect_to_wifi(ssid, password, cx);
+                        this.connect_to_wifi(ssid, password, needs_password, cx);
                     });
                 },
             ),
@@ -534,7 +637,6 @@ impl Render for SettingsApp {
 
         let password_app = app.clone();
         let dialog_state_app = app.clone();
-
         let qr_element = selected_network
             .as_ref()
             .and_then(|network| qr_code_element(&network.qr_payload));
@@ -551,12 +653,16 @@ impl Render for SettingsApp {
                     });
                 }
             })
-            .backdrop(DialogBackdrop::new().bg(rgba(0x000000d9)))
+            .backdrop(DialogBackdrop::new().bg(rgba(0x000000b3)))
             .popup(
                 DialogPopup::new()
                     .w(px(560.))
                     .p(px(24.))
                     .bg(rgb(palette.content_background))
+                    .text_color(rgb(palette.foreground))
+                    .border_1()
+                    .border_color(rgb(palette.border))
+                    .rounded_lg()
                     .child(
                         div()
                             .flex()
@@ -588,7 +694,17 @@ impl Render for SettingsApp {
                                             ),
                                     )
                                     .child(DialogClose::new().trigger(|button| {
-                                        button.child(Icon::new(AssetIconName::X))
+                                        button.child(
+                                            div()
+                                                .size(px(32.))
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .rounded_md()
+                                                .bg(rgb(palette.surface_background))
+                                                .text_color(rgb(palette.foreground))
+                                                .child(Icon::new(IconName::Close)),
+                                        )
                                     })),
                             )
                             .when_some(selected_network, |popup, network| {
@@ -597,7 +713,12 @@ impl Render for SettingsApp {
                                 } else {
                                     "••••••••".to_string()
                                 };
-
+                                let network_uuid = self
+                                            .wifi
+                                            .wifi_networks
+                                            .iter()
+                                            .find(|wifi| wifi.ssid == network.ssid)
+                                            .and_then(|wifi| wifi.uuid.clone());
                                 popup
                                     .child(
                                         div()
@@ -660,54 +781,81 @@ impl Render for SettingsApp {
                                                 network.ip6_address.clone(),
                                                 palette.muted_foreground,
                                             ))
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .items_center()
-                                                    .justify_between()
-                                                    .child(
-                                                        div()
-                                                            .text_size(px(13.))
-                                                            .text_color(rgb(palette.foreground))
-                                                            .child("Password"),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .flex()
-                                                            .items_center()
-                                                            .gap_2()
-                                                            .child(
-                                                                div()
-                                                                    .text_size(px(13.))
-                                                                    .child(password),
-                                                            )
-                                                            .child(
-                                                                Button::new("toggle-wifi-password")
-                                                                    .icon(Icon::new(if show_password {
-                                                                        AssetIconName::EyeOff
-                                                                    } else {
-                                                                        AssetIconName::Eye
-                                                                    }))
-                                                                    .accessibility_label(
-                                                                        if show_password {
-                                                                            "Hide password"
+                                            // Password row
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_between()
+                                                        .child(
+                                                            div()
+                                                                .text_size(px(13.))
+                                                                .text_color(rgb(palette.foreground))
+                                                                .child("Password"),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .flex()
+                                                                .items_center()
+                                                                .gap_2()
+                                                                .child(
+                                                                    div()
+                                                                        .text_size(px(13.))
+                                                                        .child(password),
+                                                                )
+                                                                .child(
+                                                                    Button::new("toggle-wifi-password")
+                                                                        .icon(Icon::new(if show_password {
+                                                                            AssetIconName::EyeOff
                                                                         } else {
-                                                                            "Show password"
-                                                                        },
-                                                                    )
-                                                                    .on_click(move |_, _, cx| {
-                                                                        password_app.update(
-                                                                            cx,
-                                                                            |this, cx| {
+                                                                            AssetIconName::Eye
+                                                                        }))
+                                                                        .accessibility_label(
+                                                                            if show_password {
+                                                                                "Hide password"
+                                                                            } else {
+                                                                                "Show password"
+                                                                            },
+                                                                        )
+                                                                        .on_click(move |_, _, cx| {
+                                                                            password_app.update(cx, |this, cx| {
                                                                                 this.wifi.show_password =
                                                                                     !this.wifi.show_password;
                                                                                 cx.notify();
-                                                                            },
-                                                                        );
-                                                                    }),
-                                                            ),
-                                                    ),
-                                            ),
+                                                                            });
+                                                                        }),
+                                                                ),
+                                                        ),
+                                                )
+
+                                                // Forget button - separate child below the password row
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .justify_end()
+                                                        .pt_3()
+                                                        .border_t_1()
+                                                        .border_color(rgb(palette.border))
+                                                        .child(
+                                                            Button::new("forget-wifi-network")
+                                                                .label("Forget network")
+                                                                .disabled(
+                                                                    network_uuid.is_none()
+                                                                        || self.wifi.networks_pending,
+                                                                )
+                                                                .on_click({
+                                                                    let forget_app = forget_network_app.clone();
+
+                                                                    move |_, _, cx| {
+                                                                        if let Some(uuid) = network_uuid.clone() {
+                                                                            forget_app.update(cx, |this, cx| {
+                                                                                this.forget_wifi_network(uuid, cx);
+                                                                            });
+                                                                        }
+                                                                    }
+                                                                }),
+                                                        ),
+                                                )
                                     )
                             }),
                     ),

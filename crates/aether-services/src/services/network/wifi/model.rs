@@ -3,7 +3,9 @@ use nmrs::{AccessPoint as NetworkManagerAccessPoint, ActiveConnection};
 #[derive(Debug, Clone)]
 pub struct WifiAccessPoint {
     pub access_point: NetworkManagerAccessPoint,
+    pub uuid: Option<String>,
     pub is_saved: bool,
+    pub requires_password: bool,
 }
 
 #[derive(Debug, Clone)]

@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{collections::HashSet, rc::Rc};
 
 use crate::{
     components::search_input::SearchInput,
@@ -47,7 +47,7 @@ pub fn render(
     on_network_settings: impl Fn(ConnectedNetwork, &mut Window, &mut App) + 'static,
     on_select_network: impl Fn(String, &mut App) + 'static,
     on_cancel_connect: impl Fn(&mut App) + 'static,
-    on_connect: impl Fn(String, String, &mut App) + 'static,
+    on_connect: impl Fn(String, String, bool, &mut App) + 'static,
 ) -> AnyElement {
     div()
         .flex()
@@ -363,13 +363,12 @@ pub fn render(
                             }))
                         })
                         // Network list
-                        // Network list
                         .when(!networks_pending, |element| {
                             let on_select_network = Rc::new(on_select_network);
                             let on_cancel_connect = Rc::new(on_cancel_connect);
                             let on_connect = Rc::new(on_connect);
-
                             let password_input = password_input.clone();
+                            let mut seen_ssids = HashSet::new();
 
                             element.child(
                                 div()
@@ -385,9 +384,13 @@ pub fn render(
                                         wifi_networks
                                             .iter()
                                             .filter(|network| {
-                                                !connected_network.as_ref().is_some_and(
-                                                    |connected| connected.ssid == network.ssid,
-                                                )
+                                                let is_connected =
+                                                    connected_network.as_ref().is_some_and(
+                                                        |connected| connected.ssid == network.ssid,
+                                                    );
+
+                                                !is_connected
+                                                    && seen_ssids.insert(network.ssid.clone())
                                             })
                                             .map(|network| {
                                                 let ssid = network.ssid.clone();
@@ -402,8 +405,6 @@ pub fn render(
                                                     connecting_ssid.is_some();
 
                                                 let select_callback = on_select_network.clone();
-                                                let cancel_callback = on_cancel_connect.clone();
-                                                let connect_callback = on_connect.clone();
 
                                                 let password_input = password_input.clone();
 
@@ -534,6 +535,11 @@ pub fn render(
 
                             // Expandable password section
                             .when(selected, |element| {
+                                let requires_password = network.requires_password;
+                                let is_saved = network.is_saved;
+                                let cancel_callback = on_cancel_connect.clone();
+                                let connect_callback = on_connect.clone();
+
                                 element.child(
                                     div()
                                         .w_full()
@@ -543,29 +549,30 @@ pub fn render(
                                         .pt_3()
                                         .border_t_1()
                                         .border_color(rgb(palette.border))
-
-                                        .child(
-                                            div()
+                                        .when(is_saved, |element| {
+                element.child(
+                    div()
+                        .text_sm()
+                        .text_color(rgb(palette.muted_foreground))
+                        .child(
+                            "This network has a saved connection profile."
+                        ),
+                )
+            })
+                                        .when(requires_password&& !is_saved, |element|{
+                                            element.child(
+                                                div()
                                                 .text_sm()
-                                                .text_color(rgb(
-                                                    palette.muted_foreground,
-                                                ))
-                                                .child(
-                                                    "Enter the network password to connect.",
-                                                ),
-                                        )
-
-                                        // Password input
-                                        .child(
-                                            Input::new(&password_input)
-                                                .content_type(
-                                                    InputContentType::Password,
-                                                )
+                                                .text_color(rgb(palette.muted_foreground))
+                                                .child("Enter the network password to connect.")
+                                            )
+                                            .child(
+                                                Input::new(&password_input)
+                                                .content_type(InputContentType::Password)
                                                 .mask_toggle()
-                                                .disabled(
-                                                    any_connection_running,
-                                                ),
-                                        )
+                                                .disabled(any_connection_running)
+                                            )
+                                        })
 
                                         // Connection error
                                         .when_some(
@@ -626,45 +633,37 @@ pub fn render(
                                                         }
                                                     }),
                                                 )
-
-                                                // Connect
-                                                .child(
-                                                    Button::new(
-                                                        "wifi-connect",
-                                                    )
-                                                    .label(
-                                                        if connecting {
+                                                    .child(
+                                                    Button::new("wifi-connect")
+                                                        .label(if connecting {
                                                             "Connecting..."
                                                         } else {
                                                             "Connect"
-                                                        },
-                                                    )
-                                                    .disabled(
-                                                        any_connection_running,
-                                                    )
-                                                    .on_click({
-                                                        let ssid = ssid.clone();
-                                                        let password_input =
-                                                            password_input.clone();
+                                                        })
+                                                        .disabled(any_connection_running)
+                                                        .on_click({
+                                                            let ssid = ssid.clone();
+                                                            let password_input = password_input.clone();
+                                                            let needs_password = requires_password && !is_saved;
 
-                                                        move |_, _, cx| {
-                                                            let password =
-                                                                password_input
+                                                            move |_, _, cx| {
+                                                                let password = password_input
                                                                     .read(cx)
                                                                     .value()
                                                                     .to_string();
 
-                                                            connect_callback(
-                                                                ssid.clone(),
-                                                                password,
-                                                                cx,
-                                                            );
-                                                        }
-                                                    }),
-                                                ),
-                                        ),
-                                )
-                           })
+                                                                connect_callback(
+                                                                    ssid.clone(),
+                                                                    password,
+                                                                    needs_password,
+                                                                    cx,
+                                                                );
+                                                            }
+                                                        }),
+                                                )
+                                                            ),
+                                                    )
+                                                })
                                             }),
                                     ),
                             )
