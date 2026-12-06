@@ -6,12 +6,32 @@ use async_process::Command;
 use std::{process::Stdio, time::Duration};
 
 use futures_lite::io::{AsyncReadExt, AsyncWriteExt};
-
+use std::collections::HashSet;
 pub struct WifiManager {
     network_manager: NetworkManager,
 }
 
 impl WifiManager {
+    
+    async fn saved_wifi_profile_uuids(&self, ssid: &str) -> Result<HashSet<String>, String> {
+        let connections = self
+            .network_manager
+            .list_saved_connections()
+            .await
+            .map_err(|error| format!("Failed to list saved connections: {error}"))?;
+
+        Ok(connections
+            .into_iter()
+            .filter_map(|connection| match &connection.summary {
+                SettingsSummary::Wifi {
+                    ssid: saved_ssid, ..
+                } if saved_ssid == ssid => Some(connection.uuid.clone()),
+
+                _ => None,
+            })
+            .collect())
+    }
+
     pub async fn new() -> nmrs::Result<Self> {
         let network_manager = NetworkManager::new().await?;
 
@@ -197,6 +217,9 @@ impl WifiManager {
             return Err("Wi-Fi SSID cannot be empty".into());
         }
 
+        // Remember profiles that existed before this attempt.
+        let existing_profiles = self.saved_wifi_profile_uuids(ssid).await?;
+
         let mut args = vec![
             "--wait".into(),
             "30".into(),
@@ -224,9 +247,47 @@ impl WifiManager {
             args.push(interface.into());
         }
 
-        run_nmcli(&args).await?;
+        match run_nmcli(&args).await {
+            Ok(_) => Ok(()),
 
-        Ok(())
+            Err(connection_error) => {
+                // Connection failed. Find profiles created by this attempt.
+                match self.network_manager.list_saved_connections().await {
+                    Ok(connections) => {
+                        for connection in connections {
+                            let is_matching_wifi = matches!(
+                                &connection.summary,
+                                SettingsSummary::Wifi { ssid: saved_ssid, .. }
+                                    if saved_ssid == ssid
+                            );
+
+                            let is_new_profile = !existing_profiles.contains(&connection.uuid);
+
+                            if is_matching_wifi && is_new_profile {
+                                // Remove only the profile created during
+                                // this failed connection attempt.
+                                if let Err(cleanup_error) = self.forget_wifi(&connection.uuid).await
+                                {
+                                    eprintln!(
+                                        "Failed to remove temporary Wi-Fi profile: {}",
+                                        cleanup_error
+                                    );
+                                }
+                            }
+                        }
+                    }
+
+                    Err(cleanup_error) => {
+                        eprintln!(
+                            "Could not inspect saved Wi-Fi profiles after failure: {}",
+                            cleanup_error
+                        );
+                    }
+                }
+
+                Err(connection_error)
+            }
+        }
     }
 
     pub async fn disconnect_wifi(&self, uuid: &str) -> Result<(), String> {

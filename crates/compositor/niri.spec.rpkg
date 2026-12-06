@@ -91,21 +91,6 @@ Requires:       libwayland-server
 Requires:       xwayland-satellite >= 0.7
 %endif
 
-# Portal implementations used by aether
-Recommends:     xdg-desktop-portal-gtk
-Recommends:     xdg-desktop-portal-gnome
-Recommends:     gnome-keyring
-
-# Suggested utilities, bound in the default config
-Recommends:     alacritty
-Recommends:     fuzzel
-Recommends:     swaylock
-Recommends:     waybar
-# Suggested utilities
-Recommends:     swaybg
-Recommends:     mako
-Recommends:     swayidle
-
 %description
 A scrollable-tiling Wayland compositor.
 

@@ -21,7 +21,7 @@ type ServiceResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
 
 const SIDEBAR_BACKGROUND: u32 = 0x14161a;
 const SIDEBAR_FOREGROUND: u32 = 0xd9dce1;
-const SIDEBAR_ACCENT: u32 = 0x292c32;
+const SIDEBAR_ACCENT: u32 = 0x525252;
 const SIDEBAR_ACCENT_FOREGROUND: u32 = 0xf1f2f4;
 const SIDEBAR_BORDER: u32 = 0x292c32;
 

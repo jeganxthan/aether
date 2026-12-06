@@ -1,14 +1,15 @@
 use gpui_kit::*;
 
-use crate::settings_assets::{SIDEBAR_ETHERNET, SIDEBAR_WIFI, svg_data};
+use crate::settings_assets::{
+    SIDEBAR_APPEARANCE, SIDEBAR_DISPLAY, SIDEBAR_ETHERNET_MENU, SIDEBAR_WIFI_MENU, svg_data,
+};
 use crate::{app::SettingsPage, components::search_input::SearchInput};
 use aether_themes::ThemePalette;
 use gpui_kit::component::{
     Icon, IconName,
     input::InputState,
     sidebar::{
-        Sidebar, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuItem,
-        SidebarToggleButton,
+        Sidebar, SidebarFooter, SidebarGroup, SidebarMenu, SidebarMenuItem, SidebarToggleButton,
     },
 };
 use std::sync::Arc;
@@ -46,60 +47,84 @@ impl SettingsSidebar {
             .collapsible(true)
             .collapsed(collapsed)
             .header(
-                SidebarHeader::new().child(
-                    div()
-                        .w_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .gap_2()
-                        .child(if collapsed {
-                            div().w_full().flex().justify_center().child(
-                                SidebarToggleButton::new()
-                                    .collapsed(collapsed)
-                                    .on_click(on_toggle),
-                            )
-                        } else {
-                            div()
-                                .w_full()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .child(div().flex_1().child(if niri_blur {
-                                    SearchInput::render_translucent(
-                                        search_input,
-                                        Some(180.0), // Width
-                                        palette,
-                                    )
-                                    .into_any_element()
-                                } else {
-                                    SearchInput::render(
-                                        search_input,
-                                        Some(180.0), // Width
-                                        palette,
-                                    )
-                                    .into_any_element()
-                                }))
-                                .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .p_2()
+                    .w_full()
+                    .justify_between()
+                    .rounded_md()
+                    .child(
+                        div()
+                            .w_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap_2()
+                            .child(if collapsed {
+                                div().w_full().flex().justify_center().child(
                                     SidebarToggleButton::new()
                                         .collapsed(collapsed)
                                         .on_click(on_toggle),
                                 )
-                        }),
-                ),
+                            } else {
+                                div()
+                                    .w_full()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(div().flex_1().child(if niri_blur {
+                                        SearchInput::render_translucent(
+                                            search_input,
+                                            Some(180.0), // Width
+                                            palette,
+                                        )
+                                        .into_any_element()
+                                    } else {
+                                        SearchInput::render(
+                                            search_input,
+                                            Some(180.0), // Width
+                                            palette,
+                                        )
+                                        .into_any_element()
+                                    }))
+                                    .child(
+                                        SidebarToggleButton::new()
+                                            .collapsed(collapsed)
+                                            .on_click(on_toggle),
+                                    )
+                            }),
+                    ),
             )
             .child(
                 SidebarGroup::new("General").child(
                     SidebarMenu::new()
                         .child(
+                            SidebarMenuItem::new("Wi-Fi")
+                                .icon(Self::sidebar_icon(SIDEBAR_WIFI_MENU, 0x3B82F6))
+                                .active(current_page == SettingsPage::Wifi)
+                                .on_click({
+                                    let on_navigate = Arc::clone(&on_navigate);
+                                    move |_, window, cx| {
+                                        on_navigate(SettingsPage::Wifi, window, cx);
+                                    }
+                                }),
+                        )
+                        .child(
+                            SidebarMenuItem::new("Ethernet")
+                                .icon(Self::sidebar_icon(SIDEBAR_ETHERNET_MENU, 0x3B82F6))
+                                .active(current_page == SettingsPage::Ethernet)
+                                .on_click({
+                                    let on_navigate = Arc::clone(&on_navigate);
+                                    move |_, window, cx| {
+                                        on_navigate(SettingsPage::Ethernet, window, cx);
+                                    }
+                                }),
+                        )
+                        .child(
                             SidebarMenuItem::new("Appearance")
-                                .icon(Icon::new(IconName::Palette).text_color(rgb(
-                                    if current_page == SettingsPage::Appearance {
-                                        palette.sidebar_active_foreground
-                                    } else {
-                                        palette.sidebar_foreground
-                                    },
-                                )))
+                                .icon(Self::sidebar_icon(SIDEBAR_APPEARANCE, 0x8B5CF6))
                                 .active(current_page == SettingsPage::Appearance)
                                 .on_click({
                                     let on_navigate = Arc::clone(&on_navigate);
@@ -111,13 +136,7 @@ impl SettingsSidebar {
                         )
                         .child(
                             SidebarMenuItem::new("Display")
-                                .icon(Icon::new(IconName::Frame).text_color(rgb(
-                                    if current_page == SettingsPage::Display {
-                                        palette.sidebar_active_foreground
-                                    } else {
-                                        palette.sidebar_foreground
-                                    },
-                                )))
+                                .icon(Self::sidebar_icon(SIDEBAR_DISPLAY, 0x3B82F6))
                                 .active(current_page == SettingsPage::Display)
                                 .on_click({
                                     let on_navigate = Arc::clone(&on_navigate);
@@ -125,57 +144,6 @@ impl SettingsSidebar {
                                         on_navigate(SettingsPage::Display, window, cx);
                                     }
                                 }),
-                        )
-                        .child(
-                            SidebarMenuItem::new("Network")
-                                .icon(
-                                    Icon::new(IconName::Network)
-                                        .text_color(rgb(palette.sidebar_foreground)),
-                                )
-                                .children([
-                                    SidebarMenuItem::new("Wi-Fi")
-                                        .icon(
-                                            Icon::default()
-                                                .data(svg_data(SIDEBAR_WIFI))
-                                                .w(px(16.0))
-                                                .h(px(16.0))
-                                                .text_color(rgb(
-                                                    if current_page == SettingsPage::Wifi {
-                                                        palette.sidebar_active_foreground
-                                                    } else {
-                                                        palette.sidebar_foreground
-                                                    },
-                                                )),
-                                        )
-                                        .active(current_page == SettingsPage::Wifi)
-                                        .on_click({
-                                            let on_navigate = Arc::clone(&on_navigate);
-                                            move |_, window, cx| {
-                                                on_navigate(SettingsPage::Wifi, window, cx);
-                                            }
-                                        }),
-                                    SidebarMenuItem::new("Ethernet")
-                                        .icon(
-                                            Icon::default()
-                                                .data(svg_data(SIDEBAR_ETHERNET))
-                                                .w(px(16.0))
-                                                .h(px(16.0))
-                                                .text_color(rgb(
-                                                    if current_page == SettingsPage::Ethernet {
-                                                        palette.sidebar_active_foreground
-                                                    } else {
-                                                        palette.sidebar_foreground
-                                                    },
-                                                )),
-                                        )
-                                        .active(current_page == SettingsPage::Ethernet)
-                                        .on_click({
-                                            let on_navigate = Arc::clone(&on_navigate);
-                                            move |_, window, cx| {
-                                                on_navigate(SettingsPage::Ethernet, window, cx);
-                                            }
-                                        }),
-                                ]),
                         ),
                 ),
             )
@@ -204,5 +172,15 @@ impl SettingsSidebar {
         } else {
             sidebar.into_any_element()
         }
+    }
+
+    fn sidebar_icon(icon_path: &str, background: u32) -> Icon {
+        Icon::default()
+            .data(svg_data(icon_path))
+            .w(px(24.0))
+            .h(px(24.0))
+            .bg(rgb(background))
+            .rounded_md()
+            .text_color(rgb(0xffffff))
     }
 }

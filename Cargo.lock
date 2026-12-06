@@ -159,7 +159,6 @@ dependencies = [
 name = "aether-settings"
 version = "0.1.0"
 dependencies = [
- "aether-services",
  "aether-themes",
  "futures",
  "futures-timer",
@@ -167,7 +166,6 @@ dependencies = [
  "gpui-kit",
  "qrcode",
  "serde_json",
- "tokio",
  "zbus 6.4.0",
 ]
 
