@@ -2,7 +2,6 @@ mod app;
 mod components;
 mod pages;
 mod services;
-mod settings_assets;
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
@@ -10,10 +9,10 @@ fn main() {
     let niri_blur = std::env::var_os("AETHER_NO_BLUR").is_none();
 
     application()
-        .with_assets(settings_assets::SettingsAssets)
+        .with_assets(aether_themes::assets::AetherAssets)
         .run(move |cx| {
             init(cx);
-            aether_themes::init(cx);
+            aether_themes::init(cx).expect("Failed to load the saved Aether theme");
 
             cx.open_window(
                 WindowOptions {

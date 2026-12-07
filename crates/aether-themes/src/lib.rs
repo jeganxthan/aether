@@ -1,3 +1,4 @@
+pub mod assets;
 mod palette;
 mod registry;
 

@@ -12,13 +12,14 @@ gpui = { git = "https://github.com/zed-industries/zed.git", rev = "b51ffab0153f3
 gpui_platform = { git = "https://github.com/zed-industries/zed.git", rev = "b51ffab0153f3372b71d1bd565d48d5203fefe6a", default-features = false, features = [
     "wayland",
 ] }
+aether-themes = { path = "crates/aether-themes" }
+futures-timer = "3"
 
 [workspace]
 members = [
     "crates/aether-services",
-    "crates/aether-settings",
+    "crates/aether-settings", "crates/aether-shell",
     "crates/aether-themes",
-    "crates/aether-shell"
 ]
 exclude = ["crates/compositor"]
 

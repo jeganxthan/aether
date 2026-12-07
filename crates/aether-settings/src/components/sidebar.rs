@@ -1,6 +1,6 @@
 use gpui_kit::*;
 
-use crate::settings_assets::{
+use aether_themes::assets::{
     SIDEBAR_APPEARANCE, SIDEBAR_DISPLAY, SIDEBAR_ETHERNET_MENU, SIDEBAR_WIFI_MENU, svg_data,
 };
 use crate::{app::SettingsPage, components::search_input::SearchInput};
@@ -128,7 +128,6 @@ impl SettingsSidebar {
                                 .active(current_page == SettingsPage::Appearance)
                                 .on_click({
                                     let on_navigate = Arc::clone(&on_navigate);
-
                                     move |_, window, cx| {
                                         on_navigate(SettingsPage::Appearance, window, cx);
                                     }

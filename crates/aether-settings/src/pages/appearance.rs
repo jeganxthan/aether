@@ -10,6 +10,8 @@ use gpui_kit::{
 pub fn render(
     current: SharedString,
     themes: Vec<Rc<ThemeConfig>>,
+    error: Option<String>,
+    palette: ThemePalette,
     on_change: impl Fn(Rc<ThemeConfig>, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let on_change: Rc<dyn Fn(Rc<ThemeConfig>, &mut Window, &mut App)> = Rc::new(on_change);
@@ -25,6 +27,12 @@ pub fn render(
         .p_6()
         .child(div().text_xl().child("Appearance"))
         .child(div().text_sm().child(format!("Current theme: {current}")))
+        .children(error.map(|error| {
+            div()
+                .text_sm()
+                .text_color(rgb(palette.danger))
+                .child(format!("Could not update the Aether theme: {error}"))
+        }))
         .child(
             div()
                 .id("appearance-theme-list")

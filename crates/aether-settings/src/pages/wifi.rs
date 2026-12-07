@@ -3,8 +3,8 @@ use std::{collections::HashSet, rc::Rc};
 use crate::{
     components::search_input::SearchInput,
     services::wifi::client::{ConnectedNetwork, WifiNetwork},
-    settings_assets::{SIDEBAR_WIFI, WIFI_FULL, WIFI_HALF, WIFI_LOW, WIFI_QUARTER, svg_data},
 };
+use aether_themes::assets::{SIDEBAR_WIFI, WIFI_FULL, WIFI_HALF, WIFI_LOW, WIFI_QUARTER, svg_data};
 use aether_themes::ThemePalette;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputContentType, InputState};

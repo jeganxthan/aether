@@ -1,14 +1,15 @@
-use std::{error::Error, time::Duration};
+use std::{error::Error, rc::Rc, time::Duration};
 
 use crate::{
     components::sidebar::SettingsSidebar,
     pages,
+    services::appearance::AppearanceClient,
     services::wifi::{
         WifiClient,
         client::{ConnectedNetwork, WifiNetwork},
     },
 };
-use aether_themes::ThemeService;
+use aether_themes::{ThemeKind, ThemeService};
 use gpui_kit::assets::IconName as AssetIconName;
 use gpui_kit::base::Disableable;
 use gpui_kit::base::{
@@ -18,12 +19,6 @@ use gpui_kit::component::{Icon, IconName, Theme, button::Button, input::InputSta
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 type ServiceResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
-
-const SIDEBAR_BACKGROUND: u32 = 0x14161a;
-const SIDEBAR_FOREGROUND: u32 = 0xd9dce1;
-const SIDEBAR_ACCENT: u32 = 0x525252;
-const SIDEBAR_ACCENT_FOREGROUND: u32 = 0xf1f2f4;
-const SIDEBAR_BORDER: u32 = 0x292c32;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum SettingsPage {
@@ -65,6 +60,8 @@ pub struct SettingsApp {
     config: SettingsAppConfig,
     current_page: SettingsPage,
     theme: SharedString,
+    appearance_error: Option<String>,
+    appearance_changed: bool,
     wifi: WifiConfig,
     network_dialog: DialogHandle,
     _theme_subscription: Subscription,
@@ -92,14 +89,95 @@ fn wifi_connection_error_message(error: &str) -> String {
 }
 impl SettingsApp {
     pub fn new(config: SettingsAppConfig, cx: &mut Context<Self>) -> Self {
-        set_dark_sidebar_theme(cx, config.niri_blur);
-
         let theme = ThemeService::current_name(cx);
         let network_dialog = DialogHandle::new(false);
         let theme_subscription = cx.observe_global::<Theme>(|this, cx| {
             this.theme = ThemeService::current_name(cx);
             cx.notify();
         });
+
+        cx.spawn(async move |entity, cx| {
+            let result = async {
+                let client = AppearanceClient::connect().await?;
+                client.current_theme().await
+            }
+            .await;
+
+            if entity
+                .update(cx, |this, cx| {
+                    if !this.appearance_changed {
+                        match result {
+                            Ok(name) => {
+                                let selected = ThemeService::available(cx)
+                                    .into_iter()
+                                    .find(|theme| theme.name.eq_ignore_ascii_case(&name));
+                                if let Some(selected) = selected {
+                                    ThemeService::apply_config(cx, selected);
+                                    this.appearance_error = None;
+                                } else {
+                                    this.appearance_error = Some(format!(
+                                        "The system returned an unknown theme: {name}"
+                                    ));
+                                }
+                            }
+                            Err(error) => this.appearance_error = Some(error.to_string()),
+                        }
+                        cx.notify();
+                    }
+                })
+                .is_err()
+            {
+                eprintln!("Settings window closed before the system theme was loaded");
+            }
+        })
+        .detach();
+
+        cx.spawn(async move |entity, cx| {
+            let mut last_error = None;
+            loop {
+                futures_timer::Delay::new(Duration::from_millis(500)).await;
+
+                match ThemeKind::load_saved() {
+                    Ok(saved_theme) => {
+                        last_error = None;
+                        let updated = entity.update(cx, |this, cx| {
+                            if this.appearance_changed
+                                && ThemeKind::from_name(ThemeService::current_name(cx).as_ref())
+                                    != Some(saved_theme)
+                            {
+                                return;
+                            }
+
+                            this.appearance_changed = false;
+                            if ThemeKind::from_name(ThemeService::current_name(cx).as_ref())
+                                != Some(saved_theme)
+                            {
+                                let selected =
+                                    ThemeService::available(cx).into_iter().find(|theme| {
+                                        theme.name.eq_ignore_ascii_case(saved_theme.name())
+                                    });
+                                if let Some(selected) = selected {
+                                    ThemeService::apply_config(cx, selected);
+                                    cx.notify();
+                                }
+                            }
+                        });
+
+                        if updated.is_err() {
+                            break;
+                        }
+                    }
+                    Err(error) => {
+                        let error = error.to_string();
+                        if last_error.as_deref() != Some(error.as_str()) {
+                            eprintln!("Failed to reload the saved Aether theme: {error}");
+                            last_error = Some(error);
+                        }
+                    }
+                }
+            }
+        })
+        .detach();
 
         cx.spawn(async move |entity, cx| {
             let result: ServiceResult<(
@@ -168,6 +246,8 @@ impl SettingsApp {
             config,
             current_page: SettingsPage::Appearance,
             theme,
+            appearance_error: None,
+            appearance_changed: false,
 
             wifi: WifiConfig {
                 wifi_client: None,
@@ -188,6 +268,38 @@ impl SettingsApp {
             network_dialog,
             _theme_subscription: theme_subscription,
         }
+    }
+
+    fn set_theme(&mut self, theme: Rc<gpui_kit::component::ThemeConfig>, cx: &mut Context<Self>) {
+        let name = theme.name.to_string();
+        let selected = ThemeKind::from_name(&name);
+        self.appearance_changed =
+            ThemeKind::from_name(ThemeService::current_name(cx).as_ref()) != selected;
+        ThemeService::apply_config(cx, theme);
+        self.appearance_error = None;
+        cx.notify();
+
+        cx.spawn(async move |entity, cx| {
+            let result = async {
+                let client = AppearanceClient::connect().await?;
+                client.set_theme(&name).await
+            }
+            .await;
+
+            if entity
+                .update(cx, |this, cx| {
+                    this.appearance_error = result.err().map(|error| error.to_string());
+                    if this.appearance_error.is_some() {
+                        this.appearance_changed = false;
+                    }
+                    cx.notify();
+                })
+                .is_err()
+            {
+                eprintln!("Settings window closed before the system theme was updated");
+            }
+        })
+        .detach();
     }
 
     fn connect_to_wifi(
@@ -405,11 +517,17 @@ impl Render for SettingsApp {
 
         let content = match self.current_page {
             SettingsPage::Appearance => {
-                let translucent_sidebar = self.config.niri_blur;
-                pages::appearance::render(theme, available_themes, move |next, _, cx| {
-                    ThemeService::apply_config(cx, next);
-                    set_dark_sidebar_theme(cx, translucent_sidebar);
-                })
+                let appearance_error = self.appearance_error.clone();
+                let appearance_app = app.clone();
+                pages::appearance::render(
+                    theme,
+                    available_themes,
+                    appearance_error,
+                    palette,
+                    move |next, _, cx| {
+                        appearance_app.update(cx, |this, cx| this.set_theme(next, cx));
+                    },
+                )
             }
 
             SettingsPage::Display => pages::display::render(),
@@ -913,24 +1031,6 @@ impl Render for SettingsApp {
                 .child(dialog),
         )
     }
-}
-
-fn set_dark_sidebar_theme(cx: &mut App, translucent: bool) {
-    let background = if translucent {
-        rgba(0x14161a26)
-    } else {
-        rgb(SIDEBAR_BACKGROUND)
-    };
-
-    Theme::update(cx, |theme| {
-        theme.colors.sidebar = rgb(SIDEBAR_BACKGROUND).into();
-        theme.colors.sidebar_foreground = rgb(SIDEBAR_FOREGROUND).into();
-        theme.colors.sidebar_accent = rgb(SIDEBAR_ACCENT).into();
-        theme.colors.sidebar_accent_foreground = rgb(SIDEBAR_ACCENT_FOREGROUND).into();
-        theme.colors.sidebar_border = rgb(SIDEBAR_BORDER).into();
-        theme.tokens.sidebar = Hsla::from(background).into();
-        theme.tokens.sidebar_accent = Hsla::from(rgb(SIDEBAR_ACCENT)).into();
-    });
 }
 
 fn qr_code_element(payload: &str) -> Option<AnyElement> {

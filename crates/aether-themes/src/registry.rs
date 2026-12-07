@@ -3,6 +3,7 @@ use gpui_kit::{
     App,
     component::{ThemeConfig, ThemeRegistry, ThemeSet},
 };
+use std::error::Error;
 
 fn register_themes(cx: &mut App) {
     let mut themes = ThemeSet::default();
@@ -15,18 +16,17 @@ fn register_themes(cx: &mut App) {
     let themes = serde_json::to_string(&themes).expect("themes must serialize");
     ThemeRegistry::global_mut(cx)
         .load_themes_from_str(&themes)
-        .expect("Black and Light themes must load");
+        .expect("Black and White themes must load");
 }
 
-pub fn init(cx: &mut App) {
+pub fn init(cx: &mut App) -> Result<(), Box<dyn Error + Send + Sync>> {
     register_themes(cx);
 
-    let selected = ThemeRegistry::global(cx)
-        .themes()
-        .get("Black")
-        .cloned()
-        .expect("the default Black theme must be registered");
-    ThemeService::apply_config(cx, selected);
+    let selected = crate::ThemeKind::load_saved()?;
+    if !ThemeService::apply_kind(cx, selected) {
+        return Err(format!("The {} theme is not registered", selected.name()).into());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -41,13 +41,13 @@ mod tests {
             serde_json::from_str(include_str!("themes/aether-light.json")).unwrap();
 
         assert_eq!(black.name.as_ref(), "Black");
-        assert_eq!(light.name.as_ref(), "Light");
+        assert_eq!(light.name.as_ref(), "White");
         assert!(black.mode.is_dark());
         assert!(!light.mode.is_dark());
     }
 
     #[test]
-    fn available_themes_are_limited_to_black_and_light() {
+    fn available_themes_are_limited_to_black_and_white() {
         let themes = vec![
             serde_json::from_str::<ThemeConfig>(include_str!("themes/aether-dark.json")).unwrap(),
             serde_json::from_str::<ThemeConfig>(include_str!("themes/aether-light.json")).unwrap(),
@@ -63,7 +63,7 @@ mod tests {
                 .iter()
                 .map(|theme| theme.name.as_ref())
                 .collect::<Vec<_>>(),
-            ["Light", "Black"]
+            ["White", "Black"]
         );
     }
 }
@@ -71,7 +71,7 @@ mod tests {
 pub(crate) fn available_themes(
     themes: &std::collections::HashMap<gpui_kit::SharedString, std::rc::Rc<ThemeConfig>>,
 ) -> Vec<std::rc::Rc<ThemeConfig>> {
-    ["Light", "Black"]
+    ["White", "Black"]
         .into_iter()
         .filter_map(|name| themes.get(name).cloned())
         .collect()

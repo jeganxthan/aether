@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{env, error::Error, fs, io, path::PathBuf, rc::Rc};
 
 use gpui_kit::{
     App, Hsla, SharedString,
@@ -29,6 +29,75 @@ impl ThemeKind {
             Self::White => "White",
         }
     }
+
+    pub fn load_saved() -> Result<Self, Box<dyn Error + Send + Sync>> {
+        let path = settings_path()?;
+        if !path.exists() {
+            return Ok(Self::Black);
+        }
+
+        let value: toml::Value = fs::read_to_string(path)?.parse()?;
+        let name = value
+            .get("appearance")
+            .and_then(|appearance| appearance.get("theme"))
+            .and_then(toml::Value::as_str)
+            .ok_or("Missing appearance.theme in Aether settings")?;
+        Self::from_name(name).ok_or_else(|| format!("Invalid saved Aether theme: {name}").into())
+    }
+
+    pub fn save(self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        let path = settings_path()?;
+        let mut value = if path.exists() {
+            fs::read_to_string(&path)?.parse::<toml::Value>()?
+        } else {
+            toml::Value::Table(toml::map::Map::new())
+        };
+        update_saved_theme(&mut value, self)?;
+
+        let parent = path.parent().ok_or("Invalid Aether settings path")?;
+        fs::create_dir_all(parent)?;
+        let temporary_path = path.with_extension("toml.tmp");
+        fs::write(&temporary_path, toml::to_string_pretty(&value)?)?;
+        fs::rename(temporary_path, path)?;
+        Ok(())
+    }
+}
+
+fn settings_path() -> io::Result<PathBuf> {
+    let config_dir = match env::var_os("XDG_CONFIG_HOME") {
+        Some(path) => PathBuf::from(path),
+        None => {
+            let home = env::var_os("HOME").ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "HOME environment variable not found",
+                )
+            })?;
+            PathBuf::from(home).join(".config")
+        }
+    };
+
+    Ok(config_dir.join("aether").join("settings.toml"))
+}
+
+fn update_saved_theme(
+    value: &mut toml::Value,
+    theme: ThemeKind,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let table = value
+        .as_table_mut()
+        .ok_or("Aether settings must contain a TOML table")?;
+    let appearance = table
+        .entry("appearance")
+        .or_insert_with(|| toml::Value::Table(toml::map::Map::new()));
+    let appearance = appearance
+        .as_table_mut()
+        .ok_or("Aether appearance settings must be a TOML table")?;
+    appearance.insert(
+        "theme".into(),
+        toml::Value::String(theme.name().to_ascii_lowercase()),
+    );
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -49,6 +118,19 @@ impl ThemeService {
 
     pub fn apply_config(cx: &mut App, config: Rc<ThemeConfig>) {
         Theme::update(cx, |theme| theme.apply_config(&config));
+    }
+
+    pub fn apply_kind(cx: &mut App, kind: ThemeKind) -> bool {
+        let config = gpui_kit::component::ThemeRegistry::global(cx)
+            .themes()
+            .get(kind.name())
+            .cloned();
+        if let Some(config) = config {
+            Self::apply_config(cx, config);
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -135,6 +217,18 @@ pub struct ThemePalette {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_theme_preserves_other_settings() {
+        let mut settings: toml::Value = "[appearance]\ntheme = \"black\"\n\n[other]\nvalue = 1\n"
+            .parse()
+            .unwrap();
+
+        update_saved_theme(&mut settings, ThemeKind::White).unwrap();
+
+        assert_eq!(settings["appearance"]["theme"].as_str(), Some("white"));
+        assert_eq!(settings["other"]["value"].as_integer(), Some(1));
+    }
 
     #[test]
     fn hsla_colors_convert_to_rgb_hex_without_alpha_byte() {
