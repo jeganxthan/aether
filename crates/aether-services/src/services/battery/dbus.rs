@@ -19,24 +19,28 @@ impl BatteryService {
     async fn get_battery_info(
         &self,
     ) -> zbus::fdo::Result<(
-        bool,   // present
-        f64,    // percentage
-        f64,    // capacity / battery health
-        f64,    // voltage
-        f64,    // energy
-        f64,    // energy full
-        f64,    // energy full design
-        f64,    // energy rate
-        i64,    // time to empty
-        i64,    // time to full
-        i32,    // charge cycles
-        String, // state
+        bool,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        f64,
+        i64,
+        i64,
+        i32,
+        String,
+        String,
+        String,
+        u32,
     )> {
         let battery = self
             .manager
             .read_battery()
             .await
             .map_err(|error| zbus::fdo::Error::Failed(error.to_string()))?;
+
         Ok((
             battery.present,
             battery.percentage,
@@ -50,7 +54,9 @@ impl BatteryService {
             battery.time_to_full,
             battery.charge_cycles,
             format!("{:?}", battery.state),
+            battery.vendor,
+            battery.model,
+            battery.technology,
         ))
-
     }
 }

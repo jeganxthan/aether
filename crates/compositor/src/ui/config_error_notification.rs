@@ -21,7 +21,7 @@ use crate::render_helpers::texture::{TextureBuffer, TextureRenderElement};
 use crate::utils::{output_size, to_physical_precise_round};
 
 const PADDING: i32 = 8;
-const FONT: &str = "sans 14px";
+const FONT: &str = "Inter 14px";
 const BORDER: i32 = 4;
 
 pub struct ConfigErrorNotification {
@@ -188,7 +188,7 @@ fn render(
     if let Some(path) = created_path {
         text = format!(
             "Created a default config file at \
-             <span face='monospace' bgcolor='#000000'>{path:?}</span>",
+             <span face='JetBrains Mono' bgcolor='#000000'>{path:?}</span>",
         );
         border_color = (0.5, 1., 0.5);
     };
@@ -249,7 +249,7 @@ fn render(
 
 pub fn error_text(markup: bool) -> String {
     let command = if markup {
-        "<span face='monospace' bgcolor='#000000'>aether validate</span>"
+        "<span face='JetBrains Mono' bgcolor='#000000'>aether validate</span>"
     } else {
         "aether validate"
     };

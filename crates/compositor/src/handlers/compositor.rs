@@ -209,13 +209,16 @@ impl CompositorHandler for State {
                     } else {
                         AddWindowTarget::Auto
                     };
-                    let default_floating = self
-                        .aether
-                        .layout
-                        .default_open_floating_for_target(&target);
-                    let is_floating = mapped
-                        .rules()
-                        .compute_open_floating(window.toplevel().expect("no X11 support"), default_floating);
+                    let default_floating =
+                        self.aether.layout.default_open_floating_for_target(&target);
+                    let is_floating = mapped.rules().compute_open_floating(
+                        window
+                            .toplevel()
+                            .expect("no X11 support")
+                            .parent()
+                            .is_some(),
+                        default_floating,
+                    );
                     let output = self.aether.layout.add_window(
                         mapped,
                         target,

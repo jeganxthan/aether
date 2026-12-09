@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use aether_themes::ThemePalette;
+use aether_themes::{ThemePalette, typography};
 use gpui_kit::{
     base::Selectable,
     component::{Theme, ThemeConfig, button::Button},
@@ -20,15 +20,27 @@ pub fn render(
         .map(|theme| theme_option(theme, &current, Rc::clone(&on_change)));
 
     div()
+        .font_family(typography::LABEL)
         .flex()
         .size_full()
         .flex_col()
         .gap_4()
         .p_6()
-        .child(div().text_xl().child("Appearance"))
-        .child(div().text_sm().child(format!("Current theme: {current}")))
+        .child(
+            div()
+                .font_family(typography::HEADING)
+                .text_xl()
+                .child("Appearance"),
+        )
+        .child(
+            div()
+                .font_family(typography::LABEL)
+                .text_sm()
+                .child(format!("Current theme: {current}")),
+        )
         .children(error.map(|error| {
             div()
+                .font_family(typography::LABEL)
                 .text_sm()
                 .text_color(rgb(palette.danger))
                 .child(format!("Could not update the Aether theme: {error}"))

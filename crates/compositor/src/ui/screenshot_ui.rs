@@ -34,14 +34,14 @@ const SELECTION_BORDER: i32 = 2;
 
 const PADDING: i32 = 8;
 const RADIUS: i32 = 16;
-const FONT: &str = "sans 14px";
+const FONT: &str = "Inter 14px";
 const BORDER: i32 = 4;
 const TEXT_HIDE_P: &str =
-    "Press <span face='mono' bgcolor='#2C2C2C'> Space </span> to save the screenshot.\n\
-     Press <span face='mono' bgcolor='#2C2C2C'> P </span> to hide the pointer.";
+    "Press <span face='JetBrains Mono' bgcolor='#2C2C2C'> Space </span> to save the screenshot.\n\
+     Press <span face='JetBrains Mono' bgcolor='#2C2C2C'> P </span> to hide the pointer.";
 const TEXT_SHOW_P: &str =
-    "Press <span face='mono' bgcolor='#2C2C2C'> Space </span> to save the screenshot.\n\
-     Press <span face='mono' bgcolor='#2C2C2C'> P </span> to show the pointer.";
+    "Press <span face='JetBrains Mono' bgcolor='#2C2C2C'> Space </span> to save the screenshot.\n\
+     Press <span face='JetBrains Mono' bgcolor='#2C2C2C'> P </span> to show the pointer.";
 
 // Ideally the screenshot UI should support cross-output selections. However, that poses some
 // technical challenges when the outputs have different scales and such. So, this implementation

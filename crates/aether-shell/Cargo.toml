@@ -1,9 +1,17 @@
-
 [package]
 name = "aether-shell"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-amane = { git = "https://github.com/MystiaFin/amane.git" }
-zbus = "5.19"
+aether-ui = { path = "../aether-ui" }
+aether-themes = { path = "../aether-themes" }
+aether-services = { path = "../aether-services" }
+aether-settings = { path = "../aether-settings" }
+tokio = { version = "1", features = ["rt", "time"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+smithay-client-toolkit = "0.20"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+calloop = "0.14"
+calloop-wayland-source = "0.4"

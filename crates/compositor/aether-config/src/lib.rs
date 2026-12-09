@@ -640,6 +640,23 @@ mod tests {
     }
 
     #[test]
+    fn parse_aether_shell_layer_blur_rule() {
+        let config = do_parse(
+            r#"
+            layer-rule {
+                match namespace="^aether-shell$"
+                background-effect {
+                    blur true
+                    xray false
+                }
+            }
+            "#,
+        );
+
+        assert_eq!(config.layer_rules.len(), 1);
+    }
+
+    #[test]
     fn default_repeat_params() {
         let config = Config::parse_mem("").unwrap();
         assert_eq!(config.input.keyboard.repeat_delay, 600);

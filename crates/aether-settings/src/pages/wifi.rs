@@ -5,7 +5,7 @@ use crate::{
     services::wifi::client::{ConnectedNetwork, WifiNetwork},
 };
 use aether_themes::assets::{SIDEBAR_WIFI, WIFI_FULL, WIFI_HALF, WIFI_LOW, WIFI_QUARTER, svg_data};
-use aether_themes::ThemePalette;
+use aether_themes::{ThemePalette, typography};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputContentType, InputState};
 use gpui_kit::component::{Icon, IconName};
@@ -50,6 +50,7 @@ pub fn render(
     on_connect: impl Fn(String, String, bool, &mut App) + 'static,
 ) -> AnyElement {
     div()
+        .font_family(typography::LABEL)
         .flex()
         .flex_col()
         .size_full()
@@ -72,12 +73,14 @@ pub fn render(
                         .gap_1()
                         .child(
                             div()
+                                .font_family(typography::HEADING)
                                 .text_xl()
                                 .text_color(rgb(palette.foreground))
                                 .child("Wi-Fi"),
                         )
                         .child(
                             div()
+                                .font_family(typography::LABEL)
                                 .text_sm()
                                 .text_color(rgb(palette.muted_foreground))
                                 .child("Manage wireless connections and nearby networks."),
@@ -131,11 +134,13 @@ pub fn render(
                                         .gap_1()
                                         .child(
                                             div()
+                                                .font_family(typography::HEADING)
                                                 .text_color(rgb(palette.foreground))
                                                 .child("Wi-Fi"),
                                         )
                                         .child(
                                             div()
+                                                .font_family(typography::LABEL)
                                                 .text_sm()
                                                 .text_color(rgb(palette.muted_foreground))
                                                 .child("Manage wireless connections"),
@@ -200,6 +205,7 @@ pub fn render(
                                     div().flex().items_center().justify_between().child(
                                         div()
                                             .text_color(rgb(palette.foreground))
+                                            .font_family(typography::HEADING)
                                             .child("Connected network"),
                                     ),
                                 )
@@ -305,6 +311,7 @@ pub fn render(
                                 .child(
                                     div()
                                         .text_color(rgb(palette.foreground))
+                                        .font_family(typography::HEADING)
                                         .child("Available networks"),
                                 )
                                 .child(if networks_pending {

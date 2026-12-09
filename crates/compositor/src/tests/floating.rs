@@ -5,6 +5,8 @@ use niri_ipc::SizeChange;
 use smithay::utils::Point;
 use wayland_client::protocol::wl_surface::WlSurface;
 
+use crate::utils::with_toplevel_role;
+
 use super::*;
 
 // Sets up a fixture with two outputs and 100×100 window.
@@ -30,6 +32,57 @@ fn set_up_with_config(config: Config) -> (Fixture, ClientId, WlSurface) {
     f.double_roundtrip(id);
 
     (f, id, surface)
+}
+
+#[test]
+fn dialog_floats_when_parent_is_set_after_mapping() {
+    let mut f = Fixture::new();
+    f.add_output(1, (1920, 1080));
+    f.aether().layout.toggle_all_windows_floating();
+
+    let id = f.add_client();
+    let parent = f.client(id).create_window();
+    let parent_surface = parent.surface.clone();
+    let parent_toplevel = parent.xdg_toplevel.clone();
+    parent.set_title("parent");
+    parent.commit();
+    f.roundtrip(id);
+
+    let parent = f.client(id).window(&parent_surface);
+    parent.attach_new_buffer();
+    parent.ack_last_and_commit();
+    f.double_roundtrip(id);
+
+    let dialog = f.client(id).create_window();
+    let dialog_surface = dialog.surface.clone();
+    dialog.set_title("dialog");
+    dialog.commit();
+    f.roundtrip(id);
+
+    let dialog = f.client(id).window(&dialog_surface);
+    dialog.attach_new_buffer();
+    dialog.ack_last_and_commit();
+    f.double_roundtrip(id);
+
+    let dialog_is_floating = |f: &mut Fixture| {
+        f.aether()
+            .layout
+            .windows()
+            .find_map(|(_, mapped)| {
+                with_toplevel_role(mapped.toplevel(), |role| {
+                    (role.title.as_deref() == Some("dialog")).then_some(mapped.is_floating())
+                })
+            })
+            .unwrap()
+    };
+    assert!(!dialog_is_floating(&mut f));
+
+    f.client(id)
+        .window(&dialog_surface)
+        .set_parent(Some(&parent_toplevel));
+    f.roundtrip(id);
+
+    assert!(dialog_is_floating(&mut f));
 }
 
 #[test]

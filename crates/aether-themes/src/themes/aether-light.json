@@ -1,6 +1,8 @@
 {
   "name": "White",
   "mode": "light",
+  "font.family": "Inter",
+  "mono_font.family": "JetBrains Mono",
   "radius": 8,
   "radius.lg": 12,
   "colors": {

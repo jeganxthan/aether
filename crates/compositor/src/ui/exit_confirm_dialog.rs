@@ -24,7 +24,7 @@ use crate::utils::{output_size, to_physical_precise_round};
 
 const KEY_NAME: &str = "Enter";
 const PADDING: i32 = 16;
-const FONT: &str = "sans 14px";
+const FONT: &str = "Inter 14px";
 const BORDER: i32 = 8;
 const BACKDROP_COLOR: [f32; 4] = [0., 0., 0., 0.4];
 
@@ -284,7 +284,7 @@ fn render(scale: f64) -> anyhow::Result<MemoryBuffer> {
 
 fn text(markup: bool) -> String {
     let key = if markup {
-        format!("<span face='mono' bgcolor='#2C2C2C'> {KEY_NAME} </span>")
+        format!("<span face='JetBrains Mono' bgcolor='#2C2C2C'> {KEY_NAME} </span>")
     } else {
         String::from(KEY_NAME)
     };

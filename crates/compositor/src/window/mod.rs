@@ -382,8 +382,37 @@ impl ResolvedWindowRules {
         (min_size, max_size)
     }
 
-    pub fn compute_open_floating(&self, _toplevel: &ToplevelSurface, default: bool) -> bool {
-        self.open_floating.unwrap_or(default)
+    pub fn compute_open_floating(&self, has_parent: bool, default: bool) -> bool {
+        self.open_floating.unwrap_or(default || has_parent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parented_dialogs_float_by_default_without_changing_other_window_defaults() {
+        let rules = ResolvedWindowRules::default();
+
+        assert!(rules.compute_open_floating(true, false));
+        assert!(!rules.compute_open_floating(false, false));
+        assert!(rules.compute_open_floating(false, true));
+    }
+
+    #[test]
+    fn explicit_floating_rule_overrides_dialog_default() {
+        let rules = ResolvedWindowRules {
+            open_floating: Some(false),
+            ..Default::default()
+        };
+        assert!(!rules.compute_open_floating(true, false));
+
+        let rules = ResolvedWindowRules {
+            open_floating: Some(true),
+            ..Default::default()
+        };
+        assert!(rules.compute_open_floating(false, false));
     }
 }
 

@@ -9,7 +9,7 @@ use crate::{
         client::{ConnectedNetwork, WifiNetwork},
     },
 };
-use aether_themes::{ThemeKind, ThemeService};
+use aether_themes::{ThemeKind, ThemeService, typography};
 use gpui_kit::assets::IconName as AssetIconName;
 use gpui_kit::base::Disableable;
 use gpui_kit::base::{
@@ -26,6 +26,7 @@ pub enum SettingsPage {
     Display,
     Wifi,
     Ethernet,
+    Battery,
 }
 
 pub struct SettingsAppConfig {
@@ -531,6 +532,7 @@ impl Render for SettingsApp {
             }
 
             SettingsPage::Display => pages::display::render(),
+            SettingsPage::Battery => pages::battery::render(),
 
             SettingsPage::Wifi => pages::wifi::render(
                 self.config.wifi_search_input.clone(),
@@ -799,12 +801,14 @@ impl Render for SettingsApp {
                                             .child(
                                                 DialogTitle::new()
                                                     .text_size(px(18.))
+                                                    .font_family(typography::HEADING)
                                                     .font_weight(FontWeight::SEMIBOLD)
                                                     .child("Wi-Fi network details"),
                                             )
                                             .child(
                                                 DialogDescription::new()
                                                     .text_size(px(12.))
+                                                    .font_family(typography::LABEL)
                                                     .text_color(rgb(palette.foreground))
                                                     .child(
                                                         "View your connected network information and QR code.",
@@ -1005,7 +1009,11 @@ impl Render for SettingsApp {
             },
         );
 
-        let root = div().flex().flex_col().size_full();
+        let root = div()
+            .font_family(typography::UI)
+            .flex()
+            .flex_col()
+            .size_full();
 
         let root = if niri_blur {
             root
@@ -1087,8 +1095,14 @@ fn network_detail_row(
         .child(
             div()
                 .text_size(px(13.))
+                .font_family(typography::LABEL)
                 .text_color(rgb(muted_foreground))
                 .child(label),
         )
-        .child(div().text_size(px(13.)).child(value))
+        .child(
+            div()
+                .text_size(px(13.))
+                .font_family(typography::LABEL)
+                .child(value),
+        )
 }

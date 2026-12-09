@@ -1,3 +1,4 @@
+use aether_themes::typography;
 use gpui_kit::*;
 
 pub fn render() -> AnyElement {
@@ -6,6 +7,7 @@ pub fn render() -> AnyElement {
         .size_full()
         .items_center()
         .justify_center()
+        .font_family(typography::HEADING)
         .child("Display Settings")
         .into_any_element()
 }

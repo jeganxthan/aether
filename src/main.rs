@@ -18,6 +18,7 @@ impl Render for AetherShell {
             ThemeKind::White => (0xe9ebef, 0x303740),
         };
         div()
+            .font_family(aether_themes::typography::UI)
             .size_full()
             .flex()
             .items_center()

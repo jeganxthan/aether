@@ -36,11 +36,11 @@ use smithay::wayland::shell::xdg::{
 use smithay::wayland::xdg_foreign::{XdgForeignHandler, XdgForeignState};
 use tracing::field::Empty;
 
+use crate::aether::{CastTarget, PopupGrabState, State};
 use crate::input::move_grab::MoveGrab;
 use crate::input::resize_grab::ResizeGrab;
 use crate::input::{AnyStartData, DOUBLE_CLICK_TIME};
-use crate::layout::ActivateWindow;
-use crate::aether::{CastTarget, PopupGrabState, State};
+use crate::layout::{ActivateWindow, LayoutElement};
 use crate::utils::transaction::Transaction;
 use crate::utils::{
     get_monotonic_time, output_matches_name, send_scale_transform, update_tiled_state, ResizeEdge,
@@ -639,8 +639,10 @@ impl XdgShellHandler for State {
                             state.states.unset(xdg_toplevel::State::Maximized);
                         });
 
-                        let is_floating =
-                            rules.compute_open_floating(&toplevel, ws.default_open_floating());
+                        let is_floating = rules.compute_open_floating(
+                            toplevel.parent().is_some(),
+                            ws.default_open_floating(),
+                        );
                         let configure_width = if is_floating {
                             *floating_width
                         } else if *is_full_width {
@@ -850,8 +852,10 @@ impl XdgShellHandler for State {
                             }
                         });
 
-                        let is_floating =
-                            rules.compute_open_floating(&toplevel, ws.default_open_floating());
+                        let is_floating = rules.compute_open_floating(
+                            toplevel.parent().is_some(),
+                            ws.default_open_floating(),
+                        );
                         let configure_width = if is_floating {
                             *floating_width
                         } else if *is_full_width {
@@ -972,6 +976,27 @@ impl XdgShellHandler for State {
         let Some(parent) = toplevel.parent() else {
             return;
         };
+
+        let child = self
+            .aether
+            .layout
+            .find_window_and_output_mut(toplevel.wl_surface())
+            .map(|(mapped, output)| {
+                (
+                    mapped.window.clone(),
+                    !mapped.is_floating() && mapped.rules().open_floating != Some(false),
+                    output.cloned(),
+                )
+            });
+
+        if let Some((window, should_float, output)) = child {
+            if should_float {
+                self.aether.layout.set_window_floating(Some(&window), true);
+                if let Some(output) = output {
+                    self.aether.queue_redraw(&output);
+                }
+            }
+        }
 
         if let Some((mapped, output)) = self.aether.layout.find_window_and_output_mut(&parent) {
             let output = output.cloned();
@@ -1182,7 +1207,8 @@ impl State {
                     .or_else(|| self.aether.layout.active_workspace())
             });
         let default_floating = ws.map_or(true, |ws| ws.default_open_floating());
-        let is_floating = rules.compute_open_floating(toplevel, default_floating);
+        let is_floating =
+            rules.compute_open_floating(toplevel.parent().is_some(), default_floating);
 
         let mut is_pending_maximized = false;
         if let Some(ws) = ws {

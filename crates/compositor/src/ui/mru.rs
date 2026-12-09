@@ -23,10 +23,10 @@ use smithay::input::keyboard::Keysym;
 use smithay::output::Output;
 use smithay::utils::{Logical, Point, Rectangle, Scale, Size, Transform};
 
+use crate::aether::Aether;
 use crate::animation::{Animation, Clock};
 use crate::layout::focus_ring::{FocusRing, FocusRingRenderElement};
 use crate::layout::{Layout, LayoutElement as _, LayoutElementRenderElement};
-use crate::aether::Aether;
 use crate::niri_render_elements;
 use crate::render_helpers::border::BorderRenderElement;
 use crate::render_helpers::clipped_surface::ClippedSurfaceRenderElement;
@@ -72,7 +72,7 @@ const PANEL_BORDER: i32 = 4;
 const BACKDROP_COLOR: Color32F = Color32F::new(0., 0., 0., 0.8);
 
 /// Font used to render the window titles.
-const FONT: &str = "sans 14px";
+const FONT: &str = "Inter 14px";
 
 /// Scopes in the order they are cycled through.
 ///
@@ -1727,7 +1727,8 @@ fn generate_scope_panels(
     fn make_panel_text(idx: usize) -> String {
         let span_unselected = "<span fgcolor='#999999'>";
         let span_end = "</span>";
-        let span_shortcut = "<span face='mono' bgcolor='#2C2C2C' letter_spacing='5000'><b>";
+        let span_shortcut =
+            "<span face='JetBrains Mono' bgcolor='#2C2C2C' letter_spacing='5000'><b>";
         let span_shortcut_end = "</b></span>";
 
         // Starts with a zero-width space to make letter_spacing work on the left.

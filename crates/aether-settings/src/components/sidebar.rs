@@ -1,10 +1,11 @@
 use gpui_kit::*;
 
-use aether_themes::assets::{
-    SIDEBAR_APPEARANCE, SIDEBAR_DISPLAY, SIDEBAR_ETHERNET_MENU, SIDEBAR_WIFI_MENU, svg_data,
-};
 use crate::{app::SettingsPage, components::search_input::SearchInput};
 use aether_themes::ThemePalette;
+use aether_themes::assets::{
+    BATTERY_EMPTY, SIDEBAR_APPEARANCE, SIDEBAR_DISPLAY, SIDEBAR_ETHERNET_MENU, SIDEBAR_WIFI_MENU,
+    svg_data,
+};
 use gpui_kit::component::{
     Icon, IconName,
     input::InputState,
@@ -40,6 +41,7 @@ impl SettingsSidebar {
         };
 
         let sidebar = Sidebar::new("settings-sidebar")
+            .font_family(aether_themes::typography::LABEL)
             .w(px(240.0))
             .bg(sidebar_bg)
             .border_color(sidebar_border)
@@ -141,6 +143,17 @@ impl SettingsSidebar {
                                     let on_navigate = Arc::clone(&on_navigate);
                                     move |_, window, cx| {
                                         on_navigate(SettingsPage::Display, window, cx);
+                                    }
+                                }),
+                        )
+                        .child(
+                            SidebarMenuItem::new("Battery")
+                                .icon(Self::sidebar_icon(BATTERY_EMPTY, 0x3B82F6))
+                                .active(current_page == SettingsPage::Battery)
+                                .on_click({
+                                    let on_navigate = Arc::clone(&on_navigate);
+                                    move |_, window, cx| {
+                                        on_navigate(SettingsPage::Battery, window, cx);
                                     }
                                 }),
                         ),

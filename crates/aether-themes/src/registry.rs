@@ -32,6 +32,7 @@ pub fn init(cx: &mut App) -> Result<(), Box<dyn Error + Send + Sync>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::typography;
 
     #[test]
     fn embedded_black_and_light_theme_configs_match_their_modes() {
@@ -44,6 +45,10 @@ mod tests {
         assert_eq!(light.name.as_ref(), "White");
         assert!(black.mode.is_dark());
         assert!(!light.mode.is_dark());
+        for theme in [&black, &light] {
+            assert_eq!(theme.font_family.as_deref(), Some(typography::LABEL));
+            assert_eq!(theme.mono_font_family.as_deref(), Some(typography::CODE));
+        }
     }
 
     #[test]

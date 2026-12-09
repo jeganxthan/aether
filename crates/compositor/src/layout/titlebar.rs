@@ -41,7 +41,7 @@ pub fn hit_test(point: Point<f64, Logical>) -> Option<Control> {
     None
 }
 
-const FONT: &str = "sans 13px";
+const FONT: &str = "Inter Display 13px";
 
 #[derive(Debug, Default)]
 pub struct TitleBar {

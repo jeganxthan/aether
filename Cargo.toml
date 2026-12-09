@@ -18,8 +18,10 @@ futures-timer = "3"
 [workspace]
 members = [
     "crates/aether-services",
-    "crates/aether-settings", "crates/aether-shell",
+    "crates/aether-settings",
+    "crates/aether-shell",
     "crates/aether-themes",
+    "crates/aether-ui",
 ]
 exclude = ["crates/compositor"]
 

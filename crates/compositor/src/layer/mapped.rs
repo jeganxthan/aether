@@ -233,6 +233,7 @@ impl MappedLayer {
         self.shadow
             .render(ctx.renderer, location, &mut |elem| push(elem.into()));
 
+        // Render elements are ordered front-to-back, so background blur must be pushed after the surface.
         let geometry = Rectangle::new(location, self.block_out_buffer.size());
         let surface_off = Point::new(0., 0.); // No geometry on layer surfaces.
         let surface_anim_scale = Scale::from(1.);

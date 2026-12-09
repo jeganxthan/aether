@@ -22,7 +22,8 @@ use crate::utils::{output_size, to_physical_precise_round};
 
 const PADDING: i32 = 8;
 // const MARGIN: i32 = PADDING * 2;
-const FONT: &str = "sans 14px";
+const FONT: &str = "Inter 14px";
+const HEADING_FONT: &str = "Inter Display 14px";
 const BORDER: i32 = 4;
 const LINE_INTERVAL: i32 = 2;
 const TITLE: &str = "Important Hotkeys";
@@ -363,12 +364,14 @@ fn render(
 
     let mut font = FontDescription::from_string(FONT);
     font.set_absolute_size(to_physical_precise_round(scale, font.size()));
+    let mut heading_font = FontDescription::from_string(HEADING_FONT);
+    heading_font.set_absolute_size(to_physical_precise_round(scale, heading_font.size()));
 
     let surface = ImageSurface::create(cairo::Format::ARgb32, 0, 0)?;
     let cr = cairo::Context::new(&surface)?;
     let layout = pangocairo::functions::create_layout(&cr);
     layout.context().set_round_glyph_positions(false);
-    layout.set_font_description(Some(&font));
+    layout.set_font_description(Some(&heading_font));
 
     let bold = AttrList::new();
     bold.insert(AttrInt::new_weight(Weight::Bold));
@@ -377,9 +380,10 @@ fn render(
     let title_size = layout.pixel_size();
 
     let attrs = AttrList::new();
-    attrs.insert(AttrString::new_family("Monospace"));
+    attrs.insert(AttrString::new_family("JetBrains Mono"));
     attrs.insert(AttrColor::new_background(12000, 12000, 12000));
 
+    layout.set_font_description(Some(&font));
     layout.set_attributes(Some(&attrs));
     let key_sizes = strings
         .iter()
@@ -390,6 +394,7 @@ fn render(
         .collect::<Vec<_>>();
 
     layout.set_attributes(None);
+    layout.set_font_description(Some(&font));
     let action_sizes = strings
         .iter()
         .map(|(_, action)| {
@@ -420,7 +425,7 @@ fn render(
     cr.move_to(padding.into(), padding.into());
     let layout = pangocairo::functions::create_layout(&cr);
     layout.context().set_round_glyph_positions(false);
-    layout.set_font_description(Some(&font));
+    layout.set_font_description(Some(&heading_font));
 
     cr.set_source_rgb(1., 1., 1.);
 
@@ -432,6 +437,7 @@ fn render(
     cr.move_to(padding.into(), (padding + title_size.1 + padding).into());
 
     for ((key, action), ((_, key_h), (_, act_h))) in zip(&strings, zip(&key_sizes, &action_sizes)) {
+        layout.set_font_description(Some(&font));
         layout.set_attributes(Some(&attrs));
         layout.set_text(key);
         pangocairo::functions::show_layout(&cr, &layout);
@@ -446,6 +452,7 @@ fn render(
             }
         };
 
+        layout.set_font_description(Some(&font));
         layout.set_attributes(attrs.as_ref());
         layout.set_text(&text);
         pangocairo::functions::show_layout(&cr, &layout);
@@ -513,11 +520,11 @@ fn action_name(action: &Action) -> String {
         Action::ToggleOverview => String::from("Open the Overview"),
         Action::Screenshot(_, _) => String::from("Take a Screenshot"),
         Action::Spawn(args) => format!(
-            "Spawn <span face='monospace' bgcolor='#000000'>{}</span>",
+            "Spawn <span face='JetBrains Mono' bgcolor='#000000'>{}</span>",
             args.first().unwrap_or(&String::new())
         ),
         Action::SpawnSh(command) => format!(
-            "Spawn <span face='monospace' bgcolor='#000000'>{}</span>",
+            "Spawn <span face='JetBrains Mono' bgcolor='#000000'>{}</span>",
             // Fairly crude but should get the job done in most cases.
             command.split_ascii_whitespace().next().unwrap_or("")
         ),

@@ -7,6 +7,7 @@ authors.workspace = true
 
 [dependencies]
 aether-themes = { path = "../aether-themes" }
+aether-services = { path = "../aether-services" }
 gpui-kit = "0.10.0"
 serde_json = "1.0"
 zbus = "6.4.0"
